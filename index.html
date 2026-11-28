@@ -577,12 +577,27 @@
 
                     <!-- Cloud Database Sync Panel -->
                     <div class="pt-4 border-t border-slate-200 space-y-3 text-xs">
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-bold uppercase tracking-wider text-slate-700">Sinkronisasi Lintas Laptop (Cloud, Firebase & GitHub)</span>
-                            <button type="button" onclick="window.forcePushAllToCloud && window.forcePushAllToCloud()" class="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold px-2.5 py-1 rounded-lg transition">
-                                <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
-                                <span>Simpan ke Semua Server</span>
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="window.retryCloudConnection && window.retryCloudConnection()" class="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-2.5 py-1 rounded-lg transition">
+                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                    <span>Hubungkan Ulang</span>
+                                </button>
+                                <button type="button" onclick="window.forcePushAllToCloud && window.forcePushAllToCloud()" class="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold px-2.5 py-1 rounded-lg transition">
+                                    <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                                    <span>Simpan ke Semua Server</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Diagnostic Alert Box -->
+                        <div id="cloud-diagnostic-box" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 space-y-1.5 text-[11px]">
+                            <div class="font-bold flex items-center gap-1.5">
+                                <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                                <span id="cloud-diagnostic-title">Keterangan Status Koneksi Firebase:</span>
+                            </div>
+                            <div id="cloud-diagnostic-detail" class="leading-relaxed"></div>
                         </div>
 
                         <!-- 1. Kode Sekolah Lintas Laptop (Otomatis Aktif) -->
@@ -2959,12 +2974,47 @@
                 }
 
                 notifyCloudStatus('online', `Awan Aktif • ${activeRoomId}`);
+                const diagBox = document.getElementById('cloud-diagnostic-box');
+                if (diagBox) diagBox.classList.add('hidden');
                 if (showNotify && typeof showToast === 'function') {
                     showToast('Seluruh data SPJ berhasil disimpan ke Firebase & Cloud!');
                 }
             } catch (err) {
                 console.error('Gagal menyimpan ke awan:', err);
+                showFirebaseDiagnostic(err);
                 notifyCloudStatus('error', 'Gagal Simpan Awan');
+            }
+        }
+
+        function showFirebaseDiagnostic(err) {
+            const diagBox = document.getElementById('cloud-diagnostic-box');
+            const diagDetail = document.getElementById('cloud-diagnostic-detail');
+            if (!diagBox || !diagDetail) return;
+            diagBox.classList.remove('hidden');
+
+            const code = err?.code || '';
+            const msg = err?.message || String(err);
+
+            if (code.includes('auth/configuration-not-found') || code.includes('auth/operation-not-allowed') || code.includes('auth/admin-restricted-operation')) {
+                diagDetail.innerHTML = `
+                    <strong>Penyebab (${code}):</strong> Login <strong>Anonymous</strong> belum diaktifkan di Firebase Console Anda (<code>aplikasi-spj-6951d</code>).<br>
+                    <strong>Solusi:</strong> Buka Firebase Console &rarr; <strong>Authentication</strong> &rarr; tab <strong>Sign-in method</strong> &rarr; klik <strong>Anonymous</strong> &rarr; geser ke <strong>Enable</strong> &rarr; klik <strong>Save</strong>, lalu klik tombol <em>Hubungkan Ulang</em>.
+                `;
+            } else if (code.includes('permission-denied') || msg.includes('Missing or insufficient permissions')) {
+                diagDetail.innerHTML = `
+                    <strong>Penyebab (Permission Denied):</strong> Aturan keamanan (<strong>Firestore Rules</strong>) di project <code>aplikasi-spj-6951d</code> masih mengunci akses baca/tulis.<br>
+                    <strong>Solusi:</strong> Buka Firebase Console &rarr; <strong>Firestore Database</strong> &rarr; tab <strong>Rules</strong> &rarr; ubah <code>allow read, write: if false;</code> menjadi <code>allow read, write: if request.auth != null;</code> lalu klik <strong>Publish</strong>.
+                `;
+            } else if (code.includes('not-found') || msg.includes('database') || msg.includes('Firestore')) {
+                diagDetail.innerHTML = `
+                    <strong>Penyebab (${code || 'Firestore Belum Dibuat'}):</strong> Database Firestore belum dibuat di project <code>aplikasi-spj-6951d</code>.<br>
+                    <strong>Solusi:</strong> Buka Firebase Console &rarr; <strong>Firestore Database</strong> &rarr; klik <strong>Create database</strong> &rarr; pilih lokasi server &rarr; pilih <strong>Start in test mode</strong>.
+                `;
+            } else {
+                diagDetail.innerHTML = `
+                    <strong>Detail Error (${code || 'Koneksi'}):</strong> ${msg}<br>
+                    Pastikan <strong>Anonymous Auth</strong> dan <strong>Firestore Database</strong> sudah aktif di Firebase Console Anda, atau gunakan <strong>Sinkronisasi GitHub / Unduh JSON</strong> di bawah sebagai penyimpanan cadangan.
+                `;
             }
         }
 
@@ -3199,12 +3249,20 @@
                 }
 
                 attachDocListener();
+                const diagBox = document.getElementById('cloud-diagnostic-box');
+                if (diagBox) diagBox.classList.add('hidden');
                 notifyCloudStatus('online', `Awan Aktif • ${activeRoomId}`);
             } catch (err) {
                 console.error('Inisialisasi Cloud Firestore gagal:', err);
+                showFirebaseDiagnostic(err);
                 notifyCloudStatus('error', 'Mode Offline Lokal');
             }
         }
+
+        window.retryCloudConnection = function() {
+            notifyCloudStatus('saving', 'Menghubungkan Ulang...');
+            initCloudDatabase();
+        };
 
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', initCloudDatabase);
