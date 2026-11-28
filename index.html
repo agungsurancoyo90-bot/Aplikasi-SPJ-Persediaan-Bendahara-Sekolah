@@ -2909,7 +2909,17 @@
         let activeRoomId = 'SMPN10-LOAKULU-2026';
         let unsubscribeSnapshot = null;
 
-        const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'si-spj-bendahara-bos';
+        const defaultPersonalFirebaseConfig = {
+            apiKey: "AIzaSyC_rnbVfuhCu8gPXcoFWEU-g-tAWa2sl4U",
+            authDomain: "aplikasi-spj-6951d.firebaseapp.com",
+            projectId: "aplikasi-spj-6951d",
+            storageBucket: "aplikasi-spj-6951d.firebasestorage.app",
+            messagingSenderId: "1075510470181",
+            appId: "1:1075510470181:web:a6815d4bcb5c41eee541cc",
+            measurementId: "G-YYMFBP6M5D"
+        };
+
+        const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'aplikasi-spj-6951d';
 
         function notifyCloudStatus(status, detailText) {
             if (typeof window.updateCloudStatusUi === 'function') {
@@ -3160,11 +3170,10 @@
 
         async function initCloudDatabase() {
             try {
-                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-                    notifyCloudStatus('error', 'Mode Lokal (Isi Config Firebase di Profil)');
-                    return;
-                }
-                const firebaseConfig = JSON.parse(__firebase_config);
+                const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+                    ? JSON.parse(__firebase_config)
+                    : defaultPersonalFirebaseConfig;
+
                 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
                 const auth = getAuth(app);
                 dbInstance = getFirestore(app);
@@ -3175,35 +3184,30 @@
                     await signInAnonymously(auth);
                 }
 
-                currentUserId = auth.currentUser?.uid;
-                if (!currentUserId) {
-                    notifyCloudStatus('error', 'Autentikasi Firebase Gagal');
-                    return;
-                }
-
+                currentUserId = auth.currentUser?.uid || 'anonymous-bendahara';
                 window.cloudReady = true;
                 updateActiveIdDisplay();
-                notifyCloudStatus('online', `Awan Aktif • ${activeRoomId}`);
 
-                const docRef = getSpjDocRef();
-                const snap = await getDoc(docRef);
-                if (snap.exists()) {
+                const sharedRef = getSpjDocRef();
+                const initialSnap = await getDoc(sharedRef);
+                if (initialSnap.exists()) {
                     if (typeof window.applyCloudDataToApp === 'function') {
-                        window.applyCloudDataToApp(snap.data());
+                        window.applyCloudDataToApp(initialSnap.data());
                     }
                 } else if (typeof window.buildSerializableStatePayload === 'function') {
-                    await setDoc(docRef, window.buildSerializableStatePayload(), { merge: true });
+                    await setDoc(sharedRef, window.buildSerializableStatePayload(), { merge: true });
                 }
 
                 attachDocListener();
+                notifyCloudStatus('online', `Awan Aktif • ${activeRoomId}`);
             } catch (err) {
-                console.error('Inisialisasi database awan gagal:', err);
-                notifyCloudStatus('error', 'Firebase Tidak Terhubung');
+                console.error('Inisialisasi Cloud Firestore gagal:', err);
+                notifyCloudStatus('error', 'Mode Offline Lokal');
             }
         }
 
         if (document.readyState === 'loading') {
-            window.addEventListener('DOMContentLoaded', initCloudDatabase);
+            document.addEventListener('DOMContentLoaded', initCloudDatabase);
         } else {
             initCloudDatabase();
         }
