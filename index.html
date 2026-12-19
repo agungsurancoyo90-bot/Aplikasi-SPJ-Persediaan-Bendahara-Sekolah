@@ -2414,6 +2414,25 @@
             switchTab('persediaan');
             showToast('Saldo awal persediaan ditambahkan!');
         }
+        function deleteOpeningStock(idx) {
+            const item = appState.openingStock[idx];
+            if (!item) return;
+            if (!confirm(`Hapus saldo awal "${item.name}"?`)) return;
+            appState.openingStock.splice(idx, 1);
+            renderInventoryView();
+            renderDashboard();
+            triggerCloudSync();
+            showToast('Saldo awal berhasil dihapus!');
+        }
+
+        function deleteStockOut(id) {
+            if (!confirm('Hapus catatan barang keluar ini?')) return;
+            appState.stockOut = appState.stockOut.filter(so => so.id !== id);
+            renderInventoryView();
+            renderDashboard();
+            triggerCloudSync();
+            showToast('Catatan barang keluar berhasil dihapus!');
+        }
 
         // 5. HONORARIUM & ABSEN TUKANG
         function switchHonorSubTab(sub) {
