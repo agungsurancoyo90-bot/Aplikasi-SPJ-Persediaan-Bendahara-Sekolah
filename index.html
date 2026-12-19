@@ -1467,9 +1467,11 @@
                 <td class="p-1.5"><input type="text" class="item-unit w-full border border-slate-300 rounded px-2 py-1" value="${item.unit}" required placeholder="Rim/Buah"></td>
                 <td class="p-1.5"><input type="number" min="0" class="item-price w-full border border-slate-300 rounded px-2 py-1 text-right" value="${item.price}" required></td>
                 <td class="p-1.5">
-                    <select class="item-type w-full border border-slate-300 rounded px-1.5 py-1 bg-white">
+                   <select class="item-type w-full border border-slate-300 rounded px-1.5 py-1 bg-white">
                         <option value="Habis Pakai" ${item.type === 'Habis Pakai' ? 'selected' : ''}>Habis Pakai</option>
                         <option value="Aset/Inventaris" ${item.type === 'Aset/Inventaris' ? 'selected' : ''}>Aset/Buku</option>
+                        <option value="Belanja Jasa" ${item.type === 'Belanja Jasa' ? 'selected' : ''}>Belanja Jasa</option>
+                        <option value="Konsumsi" ${item.type === 'Konsumsi' ? 'selected' : ''}>Konsumsi / Makan Minum</option>
                     </select>
                 </td>
                 <td class="p-1.5 text-center">
