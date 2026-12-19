@@ -2147,10 +2147,27 @@
             else container.innerHTML = buildBukuKeluarHtml();
         }
 
-        function buildPerpetualBajasHtml() {
+       function buildPerpetualBajasHtml() {
             const s = appState.school;
             const rows = computePerpetualLedger();
             let totOpen = 0, totIn = 0, totOut = 0, totEnd = 0;
+
+            const openingListHtml = appState.openingStock.length > 0
+                ? appState.openingStock.map((op, idx) => `
+                    <tr class="border-b border-slate-200">
+                        <td class="p-2 text-center">${idx + 1}</td>
+                        <td class="p-2 font-semibold">${op.name}</td>
+                        <td class="p-2 text-center">${op.qty} ${op.unit}</td>
+                        <td class="p-2 text-right">Rp ${formatRupiah(op.price)}</td>
+                        <td class="p-2 text-right font-semibold">Rp ${formatRupiah(op.qty * op.price)}</td>
+                        <td class="p-2 text-center">
+                            <button onclick="deleteOpeningStock(${idx})" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold">
+                                Hapus
+                            </button>
+                        </td>
+                    </tr>
+                `).join('')
+                : `<tr><td colspan="6" class="p-3 text-center text-slate-500">Belum ada saldo awal yang diinput.</td></tr>`;
 
             const bodyHtml = rows.map((r, idx) => {
                 totOpen += r.openVal;
@@ -2234,6 +2251,25 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="no-print max-w-[297mm] mx-auto mt-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 text-xs">
+                    <div class="font-bold text-slate-900 mb-2">Kelola / Hapus Data Saldo Awal Persediaan</div>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-50 text-slate-700 border-b border-slate-200">
+                                <tr>
+                                    <th class="p-2 w-10 text-center">No</th>
+                                    <th class="p-2">Nama Barang</th>
+                                    <th class="p-2 text-center">Jumlah</th>
+                                    <th class="p-2 text-right">Harga Satuan</th>
+                                    <th class="p-2 text-right">Nilai Total</th>
+                                    <th class="p-2 w-24 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>${openingListHtml}</tbody>
+                        </table>
+                    </div>
+                </div>
             `;
         }
 
@@ -2287,48 +2323,54 @@
         }
 
         function buildBukuKeluarHtml() {
-            const s = appState.school;
-            const rows = appState.stockOut.map((so, idx) => `
-                <tr>
-                    <td class="text-center">${idx + 1}</td>
-                    <td class="text-center">${formatTanggalIndo(so.tgl)}</td>
-                    <td>${so.penerima}</td>
-                    <td>${so.jabatan}</td>
-                    <td>${so.itemName}</td>
-                    <td class="text-center">${so.qty}</td>
-                    <td class="py-2.5 text-center">${idx + 1} ........</td>
-                    <td></td>
-                </tr>
-            `).join('');
+         const s = appState.school;
+         const rows = appState.stockOut.map((so, idx) => `
+             <tr>
+                 <td class="text-center">${idx + 1}</td>
+                 <td class="text-center">${formatTanggalIndo(so.tgl)}</td>
+                 <td>${so.penerima}</td>
+                 <td>${so.jabatan}</td>
+                 <td>${so.itemName}</td>
+                 <td class="text-center">${so.qty}</td>
+                 <td class="py-2.5 text-center">${idx + 1} ........</td>
+                 <td></td>
+                 <td class="text-center no-print">
+                     <button onclick="deleteStockOut('${so.id}')" class="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-600 text-[8pt] font-semibold">
+                         Hapus
+                     </button>
+                 </td>
+             </tr>
+         `).join('');
 
-            return `
-                <div class="doc-sheet doc-sans text-[9.5pt]">
-                    ${buildKopSekolahHtml()}
-                    <div class="text-center font-bold text-[12pt] underline uppercase my-3">BUKU PENCATATAN BARANG KELUAR (PEMAKAIAN)</div>
-                    <table class="doc-table text-[9pt]">
-                        <thead>
-                            <tr class="bg-emerald-700 text-white">
-                                <th class="w-10">NO</th>
-                                <th class="w-28">TANGGAL</th>
-                                <th class="w-36">NAMA PENERIMA</th>
-                                <th class="w-32">JABATAN</th>
-                                <th>JENIS BARANG</th>
-                                <th class="w-16">JUMLAH</th>
-                                <th class="w-24">TTD PENERIMA</th>
-                                <th class="w-24">PARAF</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rows || '<tr><td colspan="8" class="text-center py-4">Belum ada pencatatan barang keluar.</td></tr>'}</tbody>
-                    </table>
-                    <div class="flex justify-end mt-8 text-center text-[9.5pt]">
-                        <div class="w-64 flex flex-col justify-between h-24">
-                            <div><div>${s.city}, ${formatTanggalIndo(new Date().toISOString().split('T')[0])}</div><div>Pengurus Barang,</div></div>
-                            <div><div class="font-bold underline">${s.pengurusName}</div><div>NIP. ${s.pengurusNip}</div></div>
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
+         return `
+             <div class="doc-sheet doc-sans text-[9.5pt]">
+                 ${buildKopSekolahHtml()}
+                 <div class="text-center font-bold text-[12pt] underline uppercase my-3">BUKU PENCATATAN BARANG KELUAR (PEMAKAIAN)</div>
+                 <table class="doc-table text-[9pt]">
+                     <thead>
+                         <tr class="bg-emerald-700 text-white">
+                             <th class="w-10">NO</th>
+                             <th class="w-28">TANGGAL</th>
+                             <th class="w-36">NAMA PENERIMA</th>
+                             <th class="w-32">JABATAN</th>
+                             <th>JENIS BARANG</th>
+                             <th class="w-16">JUMLAH</th>
+                             <th class="w-24">TTD PENERIMA</th>
+                             <th class="w-24">PARAF</th>
+                             <th class="w-20 no-print">AKSI</th>
+                         </tr>
+                     </thead>
+                     <tbody>${rows || '<tr><td colspan="9" class="text-center py-4">Belum ada pencatatan barang keluar.</td></tr>'}</tbody>
+                 </table>
+                 <div class="flex justify-end mt-8 text-center text-[9.5pt]">
+                     <div class="w-64 flex flex-col justify-between h-24">
+                         <div><div>${s.city}, ${formatTanggalIndo(new Date().toISOString().split('T')[0])}</div><div>Pengurus Barang,</div></div>
+                         <div><div class="font-bold underline">${s.pengurusName}</div><div>NIP. ${s.pengurusNip}</div></div>
+                     </div>
+                 </div>
+             </div>
+         `;
+     }
 
         function openStockOutModal() {
             const ledger = computePerpetualLedger();
