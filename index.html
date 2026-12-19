@@ -1056,23 +1056,26 @@
             return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(num) || 0);
         }
 
-        function terbilang(nilai) {
+       function terbilang(nilai) {
             nilai = Math.floor(Math.abs(Number(nilai) || 0));
-            if (nilai === 0) return 'Nol';
-            const huruf = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
-            let temp = '';
-            if (nilai < 12) temp = ' ' + huruf[nilai];
-            else if (nilai < 20) temp = terbilang(nilai - 10) + ' Belas';
-            else if (nilai < 100) temp = terbilang(Math.floor(nilai / 10)) + ' Puluh' + terbilang(nilai % 10);
-            else if (nilai < 200) temp = ' Seratus' + terbilang(nilai - 100);
-            else if (nilai < 1000) temp = terbilang(Math.floor(nilai / 100)) + ' Ratus' + terbilang(nilai % 100);
-            else if (nilai < 2000) temp = ' Seribu' + terbilang(nilai - 1000);
-            else if (nilai < 1000000) temp = terbilang(Math.floor(nilai / 1000)) + ' Ribu' + terbilang(nilai % 1000);
-            else if (nilai < 1000000000) temp = terbilang(Math.floor(nilai / 1000000)) + ' Juta' + terbilang(nilai % 1000000);
-            else if (nilai < 1000000000000) temp = terbilang(Math.floor(nilai / 1000000000)) + ' Milyar' + terbilang(nilai % 1000000000);
-            return temp.trim();
-        }
+            const huruf = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
+            if (nilai === 0) return "Nol";
 
+            function ubah(n) {
+                if (n < 12) return huruf[n];
+                if (n < 20) return ubah(n - 10) + " Belas";
+                if (n < 100) return ubah(Math.floor(n / 10)) + " Puluh" + (n % 10 > 0 ? " " + ubah(n % 10) : "");
+                if (n < 200) return "Seratus" + (n - 100 > 0 ? " " + ubah(n - 100) : "");
+                if (n < 1000) return ubah(Math.floor(n / 100)) + " Ratus" + (n % 100 > 0 ? " " + ubah(n % 100) : "");
+                if (n < 2000) return "Seribu" + (n - 1000 > 0 ? " " + ubah(n - 1000) : "");
+                if (n < 1000000) return ubah(Math.floor(n / 1000)) + " Ribu" + (n % 1000 > 0 ? " " + ubah(n % 1000) : "");
+                if (n < 1000000000) return ubah(Math.floor(n / 1000000)) + " Juta" + (n % 1000000 > 0 ? " " + ubah(n % 1000000) : "");
+                if (n < 1000000000000) return ubah(Math.floor(n / 1000000000)) + " Miliar" + (n % 1000000000 > 0 ? " " + ubah(n % 1000000000) : "");
+                return "";
+            }
+
+            return ubah(nilai).replace(/\s+/g, " ").trim();
+        }
         function formatTanggalIndo(dateStr) {
             if (!dateStr) return '-';
             const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
