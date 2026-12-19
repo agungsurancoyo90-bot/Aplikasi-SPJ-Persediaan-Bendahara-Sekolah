@@ -60,7 +60,11 @@
             text-align: center;
             padding: 8px 6px;
         }
-        @media print {
+     @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
             body {
                 background: #ffffff !important;
                 margin: 0 !important;
