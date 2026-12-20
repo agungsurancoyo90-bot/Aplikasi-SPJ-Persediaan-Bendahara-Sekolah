@@ -2652,6 +2652,15 @@
             `;
         }
 
+        // Helper: ambil daftar tanggal kerja dari appState (default 23-28 jika belum diatur)
+        function getTukangDatesList() {
+            const t = appState.tukangData;
+            if (!t.workDates || typeof t.workDates !== 'string' || !t.workDates.trim()) {
+                t.workDates = '23, 24, 25, 26, 27, 28';
+            }
+            return t.workDates.split(',').map(d => d.trim()).filter(Boolean);
+        }
+
         function populateTukangEditor() {
             const t = appState.tukangData;
             document.getElementById('tkg-pekerjaan').value = t.pekerjaan;
@@ -2660,17 +2669,64 @@
             document.getElementById('tkg-tanggal').value = t.tanggal;
             document.getElementById('tkg-show-wage').checked = !!t.showWage;
 
-            document.getElementById('tukang-editor-tbody').innerHTML = t.workers.map((w, idx) => `
+            const workDates = getTukangDatesList();
+
+            // Pastikan kotak input Daftar Tanggal Kerja muncul otomatis di atas tabel
+            const tbody = document.getElementById('tukang-editor-tbody');
+            const table = tbody.closest('table');
+            let dateBar = document.getElementById('tkg-dates-bar');
+            if (!dateBar) {
+                dateBar = document.createElement('div');
+                dateBar.id = 'tkg-dates-bar';
+                dateBar.className = 'mb-2 flex flex-wrap items-center gap-2 text-xs bg-slate-50 border border-slate-200 rounded-lg p-2';
+                dateBar.innerHTML = `
+                    <span class="font-semibold text-slate-700">Daftar Tanggal Kerja:</span>
+                    <input type="text" id="tkg-work-dates" oninput="updateTukangWorkDates(this.value)" placeholder="Contoh: 23, 24, 25, 26, 27, 28, 30, 31" class="border border-slate-300 rounded px-2 py-1 flex-1 min-w-[200px] bg-white">
+                    <span class="text-slate-500">(Pisahkan dengan koma)</span>
+                `;
+                table.parentElement.parentElement.insertBefore(dateBar, table.parentElement);
+            }
+            document.getElementById('tkg-work-dates').value = t.workDates;
+
+            // Perbarui header tabel editor secara otomatis sesuai tanggal
+            const thead = table.querySelector('thead');
+            thead.innerHTML = `
                 <tr>
-                    <td class="p-1.5"><input type="text" value="${w.name}" oninput="updateTukangWorker(${idx}, 'name', this.value)" class="w-full border border-slate-300 rounded px-2 py-1"></td>
-                    <td class="p-1.5"><input type="text" value="${w.role}" oninput="updateTukangWorker(${idx}, 'role', this.value)" class="w-full border border-slate-300 rounded px-2 py-1"></td>
-                    <td class="p-1.5"><input type="number" value="${w.dailyWage}" oninput="updateTukangWorker(${idx}, 'dailyWage', this.value)" class="w-full border border-slate-300 rounded px-2 py-1 text-right"></td>
-                    ${[0, 1, 2, 3, 4, 5].map(dIdx => `
-                        <td class="p-1.5 text-center"><input type="checkbox" ${w.days[dIdx] ? 'checked' : ''} onchange="toggleTukangDay(${idx}, ${dIdx}, this.checked)" class="w-4 h-4 text-emerald-600 rounded"></td>
-                    `).join('')}
-                    <td class="p-1.5 text-center"><button type="button" onclick="removeTukangWorker(${idx})" class="text-red-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
+                    <th class="p-2">Nama Tukang</th>
+                    <th class="p-2 w-36">Keahlian</th>
+                    <th class="p-2 w-28 text-right">Upah/Hari</th>
+                    ${workDates.map(d => `<th class="p-2 text-center w-10">${d}</th>`).join('')}
+                    <th class="p-2 w-10 text-center">Hapus</th>
                 </tr>
-            `).join('');
+            `;
+
+            // Isi baris pekerja
+            tbody.innerHTML = t.workers.map((w, idx) => {
+                // Jika data lama belum punya hadirDates, defaultkan hadir semua
+                if (!Array.isArray(w.hadirDates)) {
+                    w.hadirDates = [...workDates];
+                }
+                return `
+                    <tr>
+                        <td class="p-1.5"><input type="text" value="${w.name}" oninput="updateTukangWorker(${idx}, 'name', this.value)" class="w-full border border-slate-300 rounded px-2 py-1"></td>
+                        <td class="p-1.5"><input type="text" value="${w.role}" oninput="updateTukangWorker(${idx}, 'role', this.value)" class="w-full border border-slate-300 rounded px-2 py-1"></td>
+                        <td class="p-1.5"><input type="number" value="${w.dailyWage}" oninput="updateTukangWorker(${idx}, 'dailyWage', this.value)" class="w-full border border-slate-300 rounded px-2 py-1 text-right"></td>
+                        ${workDates.map(d => {
+                            const checked = w.hadirDates.includes(d);
+                            return `<td class="p-1.5 text-center"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleTukangDate(${idx}, '${d}', this.checked)" class="w-4 h-4 text-emerald-600 rounded"></td>`;
+                        }).join('')}
+                        <td class="p-1.5 text-center"><button type="button" onclick="removeTukangWorker(${idx})" class="text-red-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateTukangWorkDates(val) {
+            appState.tukangData.workDates = val;
+            populateTukangEditor();
+            lucide.createIcons();
+            document.getElementById('honor-tukang-preview-area').innerHTML = buildTukangAttendanceSheetHtml();
+            triggerCloudSync();
         }
 
         function syncTukangMeta() {
@@ -2691,19 +2747,26 @@
             triggerCloudSync();
         }
 
-        function toggleTukangDay(wIdx, dIdx, checked) {
-            appState.tukangData.workers[wIdx].days[dIdx] = checked;
+        function toggleTukangDate(wIdx, dateLabel, checked) {
+            const w = appState.tukangData.workers[wIdx];
+            if (!Array.isArray(w.hadirDates)) w.hadirDates = [];
+            if (checked) {
+                if (!w.hadirDates.includes(dateLabel)) w.hadirDates.push(dateLabel);
+            } else {
+                w.hadirDates = w.hadirDates.filter(d => d !== dateLabel);
+            }
             document.getElementById('honor-tukang-preview-area').innerHTML = buildTukangAttendanceSheetHtml();
             triggerCloudSync();
         }
 
         function addTukangRow() {
+            const workDates = getTukangDatesList();
             appState.tukangData.workers.push({
                 id: 'tkg-' + Date.now(),
                 name: 'Nama Pekerja Baru',
                 role: 'Tukang / Pekerja',
                 dailyWage: 150000,
-                days: [true, true, true, true, true, true]
+                hadirDates: [...workDates]
             });
             renderHonorTukangView();
             triggerCloudSync();
@@ -2720,10 +2783,19 @@
             const s = appState.school;
             const t = appState.tukangData;
             const showWage = !!t.showWage;
+            const workDates = getTukangDatesList();
+            const dateColSpan = workDates.length || 1;
             let grandDays = 0, grandWage = 0;
 
             const rowsHtml = t.workers.map((w, idx) => {
-                const hadir = w.days.filter(Boolean).length;
+                const hadirSet = new Set(Array.isArray(w.hadirDates) ? w.hadirDates : workDates);
+                let hadir = 0;
+                const cellsHtml = workDates.map(d => {
+                    const isHadir = hadirSet.has(d);
+                    if (isHadir) hadir++;
+                    return `<td class="text-center font-bold">${isHadir ? '✓' : '-'}</td>`;
+                }).join('');
+
                 const totalWage = hadir * (Number(w.dailyWage) || 0);
                 grandDays += hadir;
                 grandWage += totalWage;
@@ -2733,7 +2805,7 @@
                         <td class="text-center">${no}</td>
                         <td class="font-semibold">${w.name}</td>
                         <td>${w.role}</td>
-                        ${w.days.map(p => `<td class="text-center font-bold">${p ? '✓' : '-'}</td>`).join('')}
+                        ${cellsHtml}
                         <td class="text-center font-bold">${hadir} Hari</td>
                         ${showWage ? `<td class="text-right px-2">Rp ${formatRupiah(w.dailyWage)}</td><td class="text-right px-2 font-semibold">Rp ${formatRupiah(totalWage)}</td>` : ''}
                         <td class="py-2.5 px-2 text-[9pt] ${no % 2 === 1 ? 'text-left' : 'text-center'}">${no} ...................</td>
@@ -2760,19 +2832,19 @@
                                 <th rowspan="2" class="w-9">No.</th>
                                 <th rowspan="2">Nama Tukang / Pekerja</th>
                                 <th rowspan="2" class="w-40">Jabatan / Keahlian</th>
-                                <th colspan="6">Absensi Harian (Hari Kerja)</th>
+                                <th colspan="${dateColSpan}">Absensi Harian (Tanggal Kerja)</th>
                                 <th rowspan="2" class="w-20">Jumlah<br>Hadir</th>
                                 ${showWage ? `<th rowspan="2" class="w-28">Upah / Hari</th><th rowspan="2" class="w-32">Total Upah</th>` : ''}
                                 <th rowspan="2" class="w-36">Tanda Tangan</th>
                             </tr>
                             <tr class="bg-slate-100 text-[8.5pt]">
-                                <th class="w-11">Sen</th><th class="w-11">Sel</th><th class="w-11">Rab</th><th class="w-11">Kam</th><th class="w-11">Jum</th><th class="w-11">Sab</th>
+                                ${workDates.map(d => `<th class="w-9">${d}</th>`).join('')}
                             </tr>
                         </thead>
                         <tbody>
                             ${rowsHtml}
                             <tr class="font-bold bg-slate-50">
-                                <td colspan="9" class="text-right pr-3 py-1.5">TOTAL KEHADIRAN ${showWage ? '& UPAH' : ''}</td>
+                                <td colspan="${3 + dateColSpan}" class="text-right pr-3 py-1.5">TOTAL KEHADIRAN ${showWage ? '& UPAH' : ''}</td>
                                 <td class="text-center py-1.5">${grandDays} Hari</td>
                                 ${showWage ? `<td></td><td class="text-right px-2 py-1.5">Rp ${formatRupiah(grandWage)}</td>` : ''}
                                 <td></td>
