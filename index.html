@@ -2549,6 +2549,115 @@
             document.getElementById('honor-tukang-preview-area').innerHTML = buildHonorariumSheetHtml();
             triggerCloudSync();
         }
+
+        function addHonorRecipient() {
+            appState.honorData.recipients.push({
+                id: 'hnr-' + Date.now(),
+                name: 'Nama Penerima Baru',
+                jabatan: 'Anggota',
+                status: 'PNS',
+                gol: 'III',
+                rate: 150000,
+                vol: 1,
+                unit: 'TK',
+                pph: 7500
+            });
+            renderHonorTukangView();
+            triggerCloudSync();
+        }
+
+        function removeHonorRecipient(idx) {
+            if (appState.honorData.recipients.length <= 1) return;
+            appState.honorData.recipients.splice(idx, 1);
+            renderHonorTukangView();
+            triggerCloudSync();
+        }
+
+        function buildHonorariumSheetHtml() {
+            const s = appState.school;
+            const h = appState.honorData;
+            let totalBruto = 0, totalPph = 0, totalNetto = 0;
+
+            const rowsHtml = h.recipients.map((r, idx) => {
+                const bruto = (Number(r.rate) || 0) * (Number(r.vol) || 0);
+                const pph = Number(r.pph) || 0;
+                const netto = Math.max(0, bruto - pph);
+                totalBruto += bruto;
+                totalPph += pph;
+                totalNetto += netto;
+                const no = idx + 1;
+                return `
+                    <tr>
+                        <td class="text-center">${no}</td>
+                        <td>${r.name}</td>
+                        <td>${r.jabatan}</td>
+                        <td class="text-center">${r.status}</td>
+                        <td class="text-center">${r.gol || '-'}</td>
+                        <td class="px-2">
+                            <div class="flex justify-between whitespace-nowrap">
+                                <span>Rp ${formatRupiah(r.rate)}</span>
+                                <span>x ${r.vol} ${r.unit}</span>
+                                <span>= Rp ${formatRupiah(bruto)}</span>
+                            </div>
+                        </td>
+                        <td class="px-2"><div class="flex justify-between"><span>Rp</span><span>${pph > 0 ? formatRupiah(pph) : '-'}</span></div></td>
+                        <td class="px-2 font-semibold"><div class="flex justify-between"><span>Rp</span><span>${formatRupiah(netto)}</span></div></td>
+                        <td class="py-2.5 px-2 text-[9pt] ${no % 2 === 1 ? 'text-left' : 'text-center'}">${no} ......................</td>
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                <div class="doc-sheet doc-sheet-landscape doc-sans text-[9.5pt]">
+                    ${buildKopSekolahHtml()}
+                    <div class="text-center font-bold text-[12pt] underline uppercase my-3">DAFTAR TANDA TERIMA PENERIMAAN HONORARIUM</div>
+                    <table class="w-full text-[9.5pt] mb-3 font-semibold">
+                        <tr><td class="w-36 py-0.5">Daftar</td><td class="w-4">:</td><td>${h.judul}, ${h.kegiatan}, ${h.sumber} Tahun ${s.year}</td></tr>
+                        <tr><td class="py-0.5">Sekolah</td><td>:</td><td>${s.name}</td></tr>
+                        <tr><td class="py-0.5">Tahun Anggaran</td><td>:</td><td>${s.year}</td></tr>
+                        <tr><td class="py-0.5">Kode Rekening</td><td>:</td><td>${h.rekening}</td></tr>
+                    </table>
+                    <table class="doc-table text-[9pt]">
+                        <thead>
+                            <tr class="bg-slate-100">
+                                <th class="w-9 py-2">No.</th>
+                                <th class="py-2">Nama</th>
+                                <th class="w-36 py-2">Jabatan</th>
+                                <th class="w-20 py-2">Status</th>
+                                <th class="w-14 py-2">Gol.</th>
+                                <th class="w-60 py-2">Besaran Honor</th>
+                                <th class="w-28 py-2">${document.getElementById('honor-pph-type')?.value || 'PPh 23'}</th>
+                                <th class="w-32 py-2">Jumlah Terima</th>
+                                <th class="w-40 py-2">Tanda Tangan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                            <tr class="font-bold bg-slate-50">
+                                <td colspan="5" class="text-center py-1.5">Jumlah</td>
+                                <td class="px-2 py-1.5"><div class="flex justify-between"><span>Rp</span><span>${formatRupiah(totalBruto)}</span></div></td>
+                                <td class="px-2 py-1.5"><div class="flex justify-between"><span>Rp</span><span>${totalPph > 0 ? formatRupiah(totalPph) : '-'}</span></div></td>
+                                <td class="px-2 py-1.5"><div class="flex justify-between"><span>Rp</span><span>${formatRupiah(totalNetto)}</span></div></td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td colspan="9" class="text-center italic font-bold py-1.5 bg-slate-100">Terbilang : ${terbilang(totalBruto)} Rupiah</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="grid grid-cols-2 gap-8 text-center mt-6 text-[9.5pt]">
+                        <div class="flex flex-col justify-between h-28">
+                            <div><div>&nbsp;</div><div>Bendahara,</div></div>
+                            <div><div class="font-bold underline">${s.bendaharaName}</div><div>NIP. ${s.bendaharaNip}</div></div>
+                        </div>
+                        <div class="flex flex-col justify-between h-28">
+                            <div><div>${s.city}, ${formatTanggalIndo(h.tanggal)}</div><div>Mengetahui,</div><div>Kepala Sekolah,</div></div>
+                            <div><div class="font-bold underline">${s.kepsekName}</div><div>NIP. ${s.kepsekNip}</div></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
         // Helper: ambil daftar tanggal kerja dari appState (default 23-28 jika belum diatur)
         function getTukangDatesList() {
             const t = appState.tukangData;
